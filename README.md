@@ -2,7 +2,8 @@
 
 This project has two parts.
 
-Part 1: a slide deck about Kubernetes security. See `slides/DECK.md`.
+Part 1: a slide deck on two topics: Top 5 Kubernetes attack vectors, and Falco vs KubeArmor.
+The deck is `slides/Kubernetes-Security-Deck.pdf`. Speaker notes are in `slides/DECK.md`.
 
 Part 2: a local Kubernetes cluster running DVWA, with 3 attack demos.
 
@@ -22,8 +23,9 @@ Part 2: a local Kubernetes cluster running DVWA, with 3 attack demos.
 
 ## Run
 
+Run every command from the repo root.
+
 ```bash
-cd ~/Desktop/assignment--AccuKnox
 ./cluster/up.sh
 ```
 
@@ -38,6 +40,7 @@ Set DVWA security to `low`.
 ```
 
 This runs 3 attacks and saves proof in `demo/evidence/`.
+Results from a recorded run are in `demo/EVIDENCE.md`. The script for presenting the demo live is in `demo/WALKTHROUGH.md`.
 
 1. SQL injection: `1' UNION SELECT user, password FROM users #`
 2. Command injection: `127.0.0.1; id; uname -a`

@@ -1,4 +1,7 @@
-# Problem 1 deck — plain text source
+# Problem 1 deck — plain text source and speaker notes
+
+The presentation itself is `Kubernetes-Security-Deck.pdf` (built from `deck.html`).
+Slides 8–9 of the PDF are an appendix with the Problem 2 lab results.
 
 Two topics chosen: **#1 Top 5 Kubernetes security attack vectors** and
 **#3 Difference between Falco and KubeArmor**. Seven slides: cover, a section
@@ -56,7 +59,7 @@ Where real incidents start, and the control that stops each one
 
 **Right column: Problem 2 lab, same mindset**
 
-- DVWA on a pinned image, namespace `dvwa`
+- DVWA on a digest-pinned image, namespace `dvwa`
 - SQL injection dumps the user table
 - Command injection runs `id` in the pod
 - Reflected XSS executes in the session

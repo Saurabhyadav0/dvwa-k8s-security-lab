@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes security: five attack vectors and two runtime defenders</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1b2433; }
+  .slide {
+    width: 13.333in; height: 7.5in; padding: 0.7in 0.85in 0.6in;
+    position: relative; overflow: hidden; page-break-after: always; break-after: page;
+    background: #ffffff;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .slide::before { content: ""; position: absolute; left: 0; top: 0; width: 0.14in; height: 100%; background: #2f6fed; }
+  .foot { position: absolute; bottom: 0.3in; left: 0.85in; right: 0.85in; display: flex; justify-content: space-between;
+          font-size: 11pt; color: #8a94a6; }
+  .kicker { font-size: 13pt; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #2f6fed; margin-bottom: 0.12in; }
+  h1 { font-size: 34pt; line-height: 1.12; font-weight: 700; margin-bottom: 0.35in; }
+  h2 { font-size: 17pt; font-weight: 700; margin-bottom: 0.14in; color: #1b2433; }
+  p.lead { font-size: 18pt; color: #4a5568; line-height: 1.4; }
+
+  .dark { background: #0f1b33; color: #fff; }
+  .dark::before { background: #4f8bff; }
+  .dark .kicker { color: #7fa9ff; }
+  .dark p.lead { color: #c3cee3; }
+  .dark .foot { color: #6c7a96; }
+  .cover h1 { font-size: 44pt; margin-top: 1.4in; }
+  .section h1 { font-size: 42pt; margin-top: 2.0in; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15pt; }
+  th { text-align: left; font-size: 12pt; text-transform: uppercase; letter-spacing: 0.06em; color: #5b6578;
+       border-bottom: 2px solid #1b2433; padding: 0.1in 0.14in; }
+  td { padding: 0.15in 0.14in; border-bottom: 1px solid #dde3ec; vertical-align: top; line-height: 1.3; }
+  td.n { font-weight: 700; color: #2f6fed; width: 0.5in; }
+  td.k { font-weight: 600; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 0.88em; background: #eef2f8; padding: 0.01in 0.06in; border-radius: 4px; }
+  .dark code { background: #22314f; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5in; }
+  .card { border: 1px solid #dde3ec; border-radius: 10px; padding: 0.3in 0.35in; }
+  .card.accent { border-color: #2f6fed; background: #f4f7ff; }
+  ul { list-style: none; }
+  li { font-size: 15.5pt; line-height: 1.35; padding: 0.08in 0 0.08in 0.3in; position: relative; }
+  li::before { content: ""; position: absolute; left: 0; top: 0.2in; width: 0.12in; height: 0.12in; border-radius: 2px; background: #2f6fed; }
+  li b { color: #1b2433; }
+  .pick li { font-size: 16pt; padding-bottom: 0.14in; }
+  .tag { display: inline-block; font-size: 11pt; font-weight: 700; padding: 0.03in 0.12in; border-radius: 20px; background: #2f6fed; color: #fff; margin-right: 0.08in; }
+
+  pre { font-family: "SF Mono", Menlo, monospace; font-size: 11.5pt; line-height: 1.4; background: #0f1b33; color: #d6e2ff;
+        border-radius: 8px; padding: 0.16in 0.2in; white-space: pre-wrap; }
+  .attack { margin-bottom: 0.2in; }
+  .attack h2 { font-size: 15pt; margin-bottom: 0.08in; }
+  .attack .res { font-size: 12.5pt; color: #4a5568; margin-top: 0.06in; }
+  img.shot { width: 100%; border-radius: 8px; border: 1px solid #dde3ec; }
+</style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<section class="slide dark cover">
+  <div class="kicker">Problem Statement 1 · Topics 1 and 3</div>
+  <h1>Kubernetes security:<br>five attack vectors and<br>two runtime defenders</h1>
+  <p class="lead">Top 5 Kubernetes attack vectors &nbsp;·&nbsp; Falco vs KubeArmor</p>
+  <div class="foot"><span>Solution Engineer Trainee assignment</span><span>1</span></div>
+</section>
+
+<!-- 2. Section: Part 1 -->
+<section class="slide dark section">
+  <div class="kicker">Part 1</div>
+  <h1>Top 5 Kubernetes attack vectors</h1>
+  <p class="lead">Where real incidents start, and the control that stops each one</p>
+  <div class="foot"><span>Top 5 Kubernetes attack vectors</span><span>2</span></div>
+</section>
+
+<!-- 3. Five vectors -->
+<section class="slide">
+  <div class="kicker">Part 1 · Attack vectors</div>
+  <h1>The five vectors</h1>
+  <table>
+    <tr><th></th><th>Attack vector</th><th>What the attacker gets</th></tr>
+    <tr><td class="n">1</td><td class="k">Poisoned image / supply chain</td><td>Code runs with the cluster's default trust</td></tr>
+    <tr><td class="n">2</td><td class="k">Loose RBAC and stolen SA tokens</td><td>Cluster-wide API rights, often more than a user has</td></tr>
+    <tr><td class="n">3</td><td class="k">Exposed API server, kubelet, dashboard</td><td>Unauthenticated control of nodes and workloads</td></tr>
+    <tr><td class="n">4</td><td class="k">Misconfigured pod spec</td><td><code>privileged</code>, <code>hostPath</code>, <code>hostNetwork</code>, running as root</td></tr>
+    <tr><td class="n">5</td><td class="k">Container escape and lateral movement</td><td>Node access, then cloud metadata credentials</td></tr>
+  </table>
+  <div class="foot"><span>Top 5 Kubernetes attack vectors</span><span>3</span></div>
+</section>
+
+<!-- 4. One control per vector -->
+<section class="slide">
+  <div class="kicker">Part 1 · Defences</div>
+  <h1>One control per vector</h1>
+  <div class="cols">
+    <div class="card">
+      <h2>Control that stops it</h2>
+      <ul>
+        <li><b>1</b> &nbsp;Sign images, pin digests, block <code>:latest</code></li>
+        <li><b>2</b> &nbsp;Least-privilege RBAC, no auto-mounted tokens</li>
+        <li><b>3</b> &nbsp;No public control plane, kubelet auth on</li>
+        <li><b>4</b> &nbsp;Pod Security Standard <code>restricted</code></li>
+        <li><b>5</b> &nbsp;Default-deny NetworkPolicy, block metadata IP</li>
+      </ul>
+    </div>
+    <div class="card accent">
+      <h2>Problem 2 lab, same mindset</h2>
+      <ul>
+        <li>DVWA on a digest-pinned image, namespace <code>dvwa</code></li>
+        <li>SQL injection dumps the user table</li>
+        <li>Command injection runs <code>id</code> in the pod</li>
+        <li>Reflected XSS executes in the session</li>
+        <li>An allowed pod can still be abused: runtime policy is needed</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Top 5 Kubernetes attack vectors</span><span>4</span></div>
+</section>
+
+<!-- 5. Section: Part 2 -->
+<section class="slide dark section">
+  <div class="kicker">Part 2</div>
+  <h1>Falco vs KubeArmor</h1>
+  <p class="lead">Both watch runtime behaviour. They differ in layer, enforcement and granularity.</p>
+  <div class="foot"><span>Falco vs KubeArmor</span><span>5</span></div>
+</section>
+
+<!-- 6. Comparison -->
+<section class="slide">
+  <div class="kicker">Part 2 · Comparison</div>
+  <h1>Detect vs enforce</h1>
+  <table>
+    <tr><th>Dimension</th><th>Falco (CNCF)</th><th>KubeArmor (CNCF)</th></tr>
+    <tr><td class="k">Mechanism</td><td>Syscall tracing (eBPF / kernel module) + rules</td><td>eBPF + Linux Security Modules (AppArmor, SELinux, BPF-LSM)</td></tr>
+    <tr><td class="k">Default action</td><td>Detect and alert</td><td>Block on policy (audit mode available)</td></tr>
+    <tr><td class="k">Granularity</td><td>Process, syscall, K8s audit events</td><td>Per-pod file, process and network rules</td></tr>
+    <tr><td class="k">Policy format</td><td>YAML rules with conditions</td><td>Kubernetes CRD (<code>KubeArmorPolicy</code>)</td></tr>
+    <tr><td class="k">Strength</td><td>Detection, forensics, SIEM hand-off</td><td>Prevention before the action completes</td></tr>
+    <tr><td class="k">Risk</td><td>Alert noise without tuning</td><td>Over-blocking a workload</td></tr>
+  </table>
+  <div class="foot"><span>Falco vs KubeArmor</span><span>6</span></div>
+</section>
+
+<!-- 7. How to pick -->
+<section class="slide">
+  <div class="kicker">Part 2 · Choosing</div>
+  <h1>How to pick</h1>
+  <ul class="pick">
+    <li><span class="tag">Falco</span><b>Need to prove and alert on behaviour?</b> Mature rule library, audit trail, easy SIEM hand-off.</li>
+    <li><span class="tag">KubeArmor</span><b>Need least privilege inside a running pod?</b> Block <code>exec</code> in a web container, restrict file writes, deny egress per pod.</li>
+    <li><span class="tag">Both</span><b>Layered answer:</b> Falco detects and pages, KubeArmor enforces where the blast radius is worst.</li>
+    <li><span class="tag">Order</span><b>Adoption path:</b> admission control (Kyverno / OPA) first, then runtime enforcement, then detection tuning.</li>
+  </ul>
+  <p class="lead" style="margin-top:0.25in;font-size:16pt">Gate at admission, enforce at runtime, detect everywhere.</p>
+  <div class="foot"><span>Falco vs KubeArmor</span><span>7</span></div>
+</section>
+
+<!-- 8. Appendix: Problem 2 setup -->
+<section class="slide">
+  <div class="kicker">Appendix · Problem Statement 2</div>
+  <h1>DVWA on a local kind cluster</h1>
+  <div class="cols" style="grid-template-columns: 1fr 1.15fr;">
+    <div>
+      <ul>
+        <li>kind cluster <code>dvwa-lab</code>, one node</li>
+        <li>Namespace <code>dvwa</code></li>
+        <li><code>dvwa-db</code>: MariaDB 10.11, 1Gi PVC, credentials in a Secret</li>
+        <li><code>dvwa</code>: digest-pinned image, init container waits for DB, probes and limits</li>
+        <li>NodePort <code>30080</code> → <code>http://127.0.0.1:30080</code></li>
+      </ul>
+      <pre style="margin-top:0.2in">./cluster/up.sh      # cluster + deploy + DB init
+./demo/attacks.sh    # 3 attacks, saves evidence
+./cluster/down.sh    # delete the cluster</pre>
+    </div>
+    <div><img class="shot" src="dvwa-login.png" alt="DVWA login page served from the kind cluster"></div>
+  </div>
+  <div class="foot"><span>Problem 2 · Setup</span><span>8</span></div>
+</section>
+
+<!-- 9. Appendix: attacks -->
+<section class="slide">
+  <div class="kicker">Appendix · Problem Statement 2</div>
+  <h1 style="margin-bottom:0.22in">Three attacks, security level <code>low</code></h1>
+  <div class="attack">
+    <h2>1 · SQL Injection &nbsp;<code>1' UNION SELECT user, password FROM users #</code></h2>
+    <pre>admin / 5f4dcc3b5aa765d61d8327deb882cf99    gordonb / e99a18c428cb38d5f260853678922e03
+1337 / 8d3533d75ae2c3966d7e0d4fcc69216b     pablo / 0d107d09f5bbe40cade3de5c71e9e9b7   smithy / 5f4dcc3b…</pre>
+    <div class="res">Every user and MD5 password hash leaked through one input field.</div>
+  </div>
+  <div class="attack">
+    <h2>2 · Command Injection &nbsp;<code>127.0.0.1; id; uname -a</code></h2>
+    <pre>uid=33(www-data) gid=33(www-data) groups=33(www-data)
+Linux dvwa-564dd5f759-dl8gd 6.10.14-linuxkit … aarch64 GNU/Linux</pre>
+    <div class="res">Arbitrary commands run inside the DVWA pod (hostname = pod name).</div>
+  </div>
+  <div class="attack">
+    <h2>3 · Reflected XSS &nbsp;<code>&lt;script&gt;alert(document.cookie)&lt;/script&gt;</code></h2>
+    <pre>&lt;pre&gt;Hello &lt;script&gt;alert(document.cookie)&lt;/script&gt;&lt;/pre&gt;</pre>
+    <div class="res">Payload echoed unescaped: script runs in the victim's browser and reads the session cookie.</div>
+  </div>
+  <div class="foot"><span>Problem 2 · Attacks</span><span>9</span></div>
+</section>
+
+</body>
+</html>

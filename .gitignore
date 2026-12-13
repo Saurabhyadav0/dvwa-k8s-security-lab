@@ -1,2 +1,4 @@
 # DVWA lab — intentionally vulnerable, local only.
-demo/evidence/*.html
+
+# macOS
+.DS_Store

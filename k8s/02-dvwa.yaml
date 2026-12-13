@@ -35,20 +35,25 @@ spec:
               memory: 32Mi
       containers:
         - name: dvwa
-          image: ghcr.io/digininja/dvwa:latest
-          imagePullPolicy: Always
+          # Pinned by digest (multi-arch index), not a moving :latest tag.
+          image: ghcr.io/digininja/dvwa@sha256:563ed76f172b2199824bf02a091c22187f9b3771ad022a887979e0bf34ed9d1d
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 80
           env:
             - name: DB_SERVER
               value: dvwa-db
+            # Credentials come from the same Secret MariaDB uses.
             - name: DB_DATABASE
-              value: dvwa
+              valueFrom:
+                secretKeyRef: {name: dvwa-db, key: MYSQL_DATABASE}
             - name: DB_USER
-              value: dvwa
+              valueFrom:
+                secretKeyRef: {name: dvwa-db, key: MYSQL_USER}
             - name: DB_PASSWORD
-              value: p@ssw0rd
+              valueFrom:
+                secretKeyRef: {name: dvwa-db, key: MYSQL_PASSWORD}
             - name: DB_PORT
               value: "3306"
             # Start every module at the "low" level so the demo payloads work.
