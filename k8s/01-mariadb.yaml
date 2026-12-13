@@ -1,0 +1,92 @@
+# Database tier for DVWA: MariaDB 10.
+# DVWA deletes and recreates the whole schema on setup, so this database is disposable.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dvwa-db
+  namespace: dvwa
+type: Opaque
+stringData:
+  MYSQL_ROOT_PASSWORD: dvwa
+  MYSQL_DATABASE: dvwa
+  MYSQL_USER: dvwa
+  MYSQL_PASSWORD: p@ssw0rd
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dvwa-db-data
+  namespace: dvwa
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dvwa-db
+  namespace: dvwa
+  labels:
+    app: dvwa-db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dvwa-db
+  template:
+    metadata:
+      labels:
+        app: dvwa-db
+    spec:
+      containers:
+        - name: mariadb
+          image: docker.io/library/mariadb:10.11
+          ports:
+            - name: mysql
+              containerPort: 3306
+          envFrom:
+            - secretRef:
+                name: dvwa-db
+          readinessProbe:
+            exec:
+              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
+            initialDelaySeconds: 40
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: dvwa-db-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dvwa-db
+  namespace: dvwa
+spec:
+  type: ClusterIP
+  selector:
+    app: dvwa-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
